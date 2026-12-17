@@ -29,6 +29,6 @@ window.CXK_CONFIG = {
   analytics: { provider: '', domain: '', measurementId: '' },
 
   /* Links supplied by the team (URLs or PDFs). */
-  privacyPolicyUrl: '',
-  termsUrl: ''
+  privacyPolicyUrl: 'privacy-policy/',
+  termsUrl: 'terms-and-conditions/'
 };
