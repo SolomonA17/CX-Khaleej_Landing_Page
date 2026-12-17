@@ -136,8 +136,11 @@ function confirmToPerson(d) {
     '<p>Dear ' + esc(d.first_name) + ',</p>' +
     '<p>Thank you for your interest in CX Khaleej. I’ve received your request and will be in touch personally.</p>' +
     '<p>Warm regards,<br>Raluca Berchiu<br>Founder, CX Khaleej</p></div>';
-  // Sent from the account that deploys the script. Deploy as raluca@cx-khaleej.org
-  // so the email comes from her address (see README).
+  // Sent from the Google account that deploys the script, shown as "Raluca Berchiu".
+  // Replies go to raluca@cx-khaleej.org. Use a Gmail or Google Workspace address,
+  // not a Google account made on raluca@cx-khaleej.org: that domain's email security
+  // (SPF/DMARC) only authorises Microsoft 365, so mail sent by Google "from" it
+  // would land in spam (see README).
   MailApp.sendEmail({ to: d.email, subject: subject, body: body, htmlBody: html, name: SENDER_NAME, replyTo: TEAM_EMAIL });
 }
 
