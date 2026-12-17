@@ -1,0 +1,10 @@
+---
+# GoDaddy cPanel > Git Version Control: "Deploy HEAD Commit" copies only the
+# public website files into public_html. Internal folders (backend, wordpress,
+# godaddy, docs) are never published.
+# If the deploy fails, replace $HOME with /home/<your-cpanel-username>.
+deployment:
+  tasks:
+    - export DEPLOYPATH=$HOME/public_html/
+    - /bin/cp index.html site.webmanifest .htaccess $DEPLOYPATH
+    - /bin/cp -R assets privacy-policy terms-and-conditions $DEPLOYPATH
