@@ -1,0 +1,62 @@
+/* Privacy Policy, Terms and other text pages. Builds on styles.css tokens. */
+
+.cxk-page { background: var(--paper); }
+
+.page-bar {
+  border-bottom: 1px solid var(--cream-deep);
+  background: var(--paper);
+}
+.page-bar__inner {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding-block: 1rem;
+}
+.page-bar__brand img { display: block; width: auto; height: 40px; }
+
+.page-main__inner { padding-block: clamp(2.5rem, 2rem + 4vw, 5rem); }
+.page-article { max-width: 44rem; }
+.page-article__title {
+  font-family: var(--font-display); font-weight: 700; letter-spacing: -.02em;
+  font-size: var(--fs-h2); line-height: 1.1; color: var(--ink);
+  margin: 0 0 2rem;
+}
+.page-article__title::after {
+  content: ""; display: block; width: 48px; height: 3px; margin-top: 1.25rem;
+  background: var(--red);
+}
+.page-article__body { color: var(--ink-2); line-height: 1.75; }
+.page-article__body > * + * { margin-top: 1.1em; }
+.page-article__body h2,
+.page-article__body h3 {
+  font-family: var(--font-display); color: var(--ink); line-height: 1.25;
+  margin-top: 2.25em;
+}
+.page-article__body h2 { font-size: 1.5rem; }
+.page-article__body h3 { font-size: var(--fs-h3); }
+.page-article__body ul,
+.page-article__body ol { padding-left: 1.25rem; }
+.page-article__body a { color: var(--red-ink, #B8232B); text-underline-offset: .2em; }
+
+.page-foot { background: var(--navy); color: var(--on-dark-2, rgba(255,255,255,.75)); font-size: var(--fs-small); }
+.page-foot__inner {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem;
+  padding-block: 1.75rem;
+}
+.page-foot p { margin: 0; }
+.page-foot a { color: #fff; }
+
+/* Legal documents (Privacy Policy, Terms and Conditions) */
+.page-article__body .legal-meta {
+  margin: 0; color: var(--ink-3); font-size: var(--fs-small);
+}
+.page-article__body .legal-meta + .legal-meta { margin-top: .25rem; }
+.page-article__body .legal-item { padding-left: 1.75rem; margin-top: .5em; }
+.page-article__body .legal-subitem { padding-left: 3.25rem; margin-top: .35em; }
+.page-article__body h2 {
+  padding-top: 1.5rem; border-top: 1px solid var(--cream-deep);
+}
+.page-article__body h2:first-of-type { border-top: 0; padding-top: 0; }
+.page-article__body a { overflow-wrap: anywhere; }
+@media (max-width: 479px) {
+  .page-article__body .legal-item { padding-left: 1rem; }
+  .page-article__body .legal-subitem { padding-left: 2rem; }
+}
