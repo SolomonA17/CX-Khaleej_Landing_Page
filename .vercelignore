@@ -1,0 +1,12 @@
+# Files Vercel must not publish. Only the website itself goes online:
+# index.html, site.webmanifest, assets/, privacy-policy/, terms-and-conditions/
+README.md
+HANDOVER.md
+backend
+wordpress
+godaddy
+github-update
+.htaccess
+.cpanel.yml
+.gitignore
+assets/img/og-image.png

@@ -29,7 +29,7 @@ Open http://localhost:8000. With no `endpoint` in `config.js` the form runs in p
 
 ## Connect the form (Google Sheet)
 
-1. Sign in as **raluca@cx-khaleej.org** (so the confirmation email comes from her address) and create a private Google Sheet.
+1. Sign in to a Google account with a **Gmail or Google Workspace address**, ideally one Raluca controls, and create a private Google Sheet. Emails go out as "Raluca Berchiu", and replies go to raluca@cx-khaleej.org. Do **not** use a Google account created on raluca@cx-khaleej.org: that domain's email security (SPF with `-all`, DMARC `p=quarantine`) only authorises Microsoft 365 and GoDaddy, so emails Google sends "from" it would land in spam.
 2. Extensions → Apps Script. Paste `backend/Code.gs`. Save.
 3. Run `setup()` once. It creates the **Requests** sheet with one column per field and hidden field, plus **Status** (dropdown: New / Approved / Invited / Confirmed / Declined) and **Notes**.
 4. Optional, for spam protection: Project Settings → Script properties → add `TURNSTILE_SECRET`.

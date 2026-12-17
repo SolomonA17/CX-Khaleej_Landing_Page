@@ -34,7 +34,7 @@ These come from the brief and aren't optional:
 
 ### 1. Form backend (Google)
 
-Use the Google account that should own the requests, ideally Raluca's, so the confirmation email comes from her.
+Use a Google account with a **Gmail or Google Workspace address** that Raluca controls. Confirmation emails show "Raluca Berchiu" as the sender, and replies go to raluca@cx-khaleej.org. Don't use a Google account created on raluca@cx-khaleej.org: the domain's SPF and DMARC records only authorise Microsoft 365, so emails Google sends from that address would be quarantined as spam.
 
 1. Create a Google Sheet, then open Extensions → Apps Script. Paste `backend/Code.gs` and save.
 2. Run `setup()` once and approve the permissions. It creates the **Requests** sheet with all columns, including **Status** (a dropdown) and **Notes**.
@@ -45,9 +45,13 @@ Put the settings in the repo, not only on the server: every deploy overwrites th
 
 When `Code.gs` changes later: Deploy → Manage deployments → Edit → Version: New version. The URL stays the same.
 
-### 2. GoDaddy hosting
+### 2. Hosting
 
-A Linux **Web Hosting (cPanel)** plan is enough. Don't use Managed WordPress or Website Builder.
+**Current setup: Vercel.** The project `cx-khaleej-landing-page` deploys from this repo's `main` branch. The DNS stays at GoDaddy: an A record for `@` and a CNAME for `www` point to Vercel, and the Microsoft 365 email records are unchanged. Any commit to `main` (for example `config.js` settings) goes live automatically. `vercel.json` publishes only the website files (it copies them into `dist/` at build time), so this guide, `backend/`, `wordpress/`, `godaddy/` and the server files never go online. `.vercelignore` is a second safeguard. It also sets security headers, and makes browsers always re-check `config.js`. On Vercel, `.htaccess` and `.cpanel.yml` are not used; Vercel handles HTTPS, caching and the www redirect, which is set under Settings → Domains.
+
+Vercel's free Hobby plan is for personal, non-commercial use only. CX Khaleej charges membership fees, so the project should be on a paid Vercel plan.
+
+**Alternative: GoDaddy Web Hosting (cPanel).** A Linux plan is enough. Don't use Managed WordPress or Website Builder.
 
 - **Option A, deploy from GitHub (recommended).** In cPanel → Git Version Control, clone this repository. For a private repo, add the server's SSH key to GitHub as a read-only deploy key. Then click **Deploy HEAD Commit**, which runs `.cpanel.yml`. Future updates: push to GitHub, then Update from Remote → Deploy.
 - **Option B, upload by hand.** Upload the public files listed above into `public_html` with File Manager or SFTP. `godaddy/cx-khaleej-site.zip` is a ready snapshot, but it doesn't contain the `config.js` values, so edit `config.js` after uploading.
