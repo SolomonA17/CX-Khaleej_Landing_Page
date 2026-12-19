@@ -10,7 +10,7 @@ window.CXK_CONFIG = {
    * thank-you messages, but nothing is stored. Add ?demo=error to the URL to
    * preview the error message.
    */
-  endpoint: '',
+  endpoint: 'https://script.google.com/macros/s/AKfycbzKiQQIsnldB3GROtGVuuww6VKM6qUPwHGldkrW-O7taDBqd9-tBSGXxHnBmvpbxHLo/exec',
 
   /*
    * Spam protection: Cloudflare Turnstile, invisible mode.
