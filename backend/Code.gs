@@ -9,12 +9,25 @@
  *   4. Emails the team:  "New invitation request: [First] [Last], [Organisation]"
  *   5. Emails the person: "Your request to CX Khaleej"
  *
- * Setup: see backend/README.md. Run setup() once before deploying.
+ * Emails are sent from raluca@cx-khaleej.org through an email service, so they
+ * pass the domain's email checks and stay out of spam. Put ONE of these in
+ * Project Settings → Script properties (never in the code or on GitHub):
+ *   POSTMARK_SERVER_TOKEN  Postmark → Servers → API Tokens
+ *   BREVO_API_KEY          Brevo → SMTP & API → API keys
+ * The service must have cx-khaleej.org verified (DNS records in GoDaddy).
+ * With neither property set, emails go out through the Google account that
+ * deployed the script (MailApp), which is more likely to land in spam.
+ *
+ * If an email fails, the request is still saved, and the row's Notes column
+ * says which email failed. Run testEmail() to check the setup.
+ *
+ * Setup: see README.md and HANDOVER.md. Run setup() once before deploying.
  */
 
 var SHEET_NAME = 'Requests';
 var TEAM_EMAIL = 'raluca@cx-khaleej.org';
 var SENDER_NAME = 'Raluca Berchiu';
+var SENDER_EMAIL = 'raluca@cx-khaleej.org';   // must be verified in the email service
 var TIMEZONE = 'Asia/Dubai';
 var STATUSES = ['New', 'Approved', 'Invited', 'Confirmed', 'Declined'];
 
@@ -88,16 +101,26 @@ function doPost(e) {
 
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
+    var sh, row;
     try {
-      var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+      sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
       if (!sh) { setup(); sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME); }
       sh.appendRow(COLUMNS.map(function (c) { return safeCell(data[c[1]]); }));
+      row = sh.getLastRow();
     } finally {
       lock.releaseLock();
     }
 
-    notifyTeam(data);
-    confirmToPerson(data);
+    // The request is saved. An email failure is noted on the row, not shown to
+    // the person, so they don't submit twice.
+    var failed = [];
+    try { notifyTeam(data); } catch (err) { console.error('Team email failed', err); failed.push('team notification'); }
+    try { confirmToPerson(data); } catch (err) { console.error('Confirmation email failed', err); failed.push('confirmation to person'); }
+    if (failed.length) {
+      try {
+        sh.getRange(row, indexOf('_notes') + 1).setValue('Email failed: ' + failed.join(', ') + '. See Apps Script → Executions.');
+      } catch (err) { console.error(err); }
+    }
 
     return json({ ok: true });
   } catch (err) {
@@ -122,7 +145,7 @@ function notifyTeam(d) {
     COLUMNS.filter(function (c) { return c[1].charAt(0) !== '_'; }).map(function (c) {
       return '<li><strong>' + esc(c[0]) + ':</strong> ' + esc(d[c[1]] || '—') + '</li>';
     }).join('') + '</ul>';
-  MailApp.sendEmail({ to: TEAM_EMAIL, subject: subject, body: body, htmlBody: html, replyTo: d.email, name: 'CX Khaleej website' });
+  sendEmail_({ to: TEAM_EMAIL, subject: subject, text: body, html: html, replyTo: d.email, fromName: 'CX Khaleej website' });
 }
 
 function confirmToPerson(d) {
@@ -136,12 +159,85 @@ function confirmToPerson(d) {
     '<p>Dear ' + esc(d.first_name) + ',</p>' +
     '<p>Thank you for your interest in CX Khaleej. I’ve received your request and will be in touch personally.</p>' +
     '<p>Warm regards,<br>Raluca Berchiu<br>Founder, CX Khaleej</p></div>';
-  // Sent from the Google account that deploys the script, shown as "Raluca Berchiu".
-  // Replies go to raluca@cx-khaleej.org. Use a Gmail or Google Workspace address,
-  // not a Google account made on raluca@cx-khaleej.org: that domain's email security
-  // (SPF/DMARC) only authorises Microsoft 365, so mail sent by Google "from" it
-  // would land in spam (see README).
-  MailApp.sendEmail({ to: d.email, subject: subject, body: body, htmlBody: html, name: SENDER_NAME, replyTo: TEAM_EMAIL });
+  sendEmail_({ to: d.email, toName: d.first_name + ' ' + d.last_name, subject: subject, text: body, html: html, replyTo: TEAM_EMAIL, fromName: SENDER_NAME });
+}
+
+/** Run from the editor to check the email setup: sends one test email to TEAM_EMAIL. */
+function testEmail() {
+  var route = emailRoute_();
+  sendEmail_({
+    to: TEAM_EMAIL,
+    subject: 'CX Khaleej website: test email (' + route + ')',
+    text: 'This is a test of the website form emails. Route: ' + route + '.',
+    html: '<p style="font-family:Arial,sans-serif">This is a test of the website form emails. Route: <strong>' + esc(route) + '</strong>.</p>',
+    replyTo: TEAM_EMAIL,
+    fromName: 'CX Khaleej website'
+  });
+  console.log('Test email sent to ' + TEAM_EMAIL + ' via ' + route);
+}
+
+/* ---------------- Sending ---------------- */
+
+function emailRoute_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('POSTMARK_SERVER_TOKEN')) return 'postmark';
+  if (props.getProperty('BREVO_API_KEY')) return 'brevo';
+  return 'mailapp';
+}
+
+/**
+ * m = { to, toName?, subject, text, html, replyTo, fromName }
+ * Throws if the email could not be handed over.
+ */
+function sendEmail_(m) {
+  var props = PropertiesService.getScriptProperties();
+  var route = emailRoute_();
+
+  if (route === 'postmark') {
+    return postJson_('https://api.postmarkapp.com/email', {
+      'X-Postmark-Server-Token': props.getProperty('POSTMARK_SERVER_TOKEN')
+    }, {
+      From: '"' + m.fromName + '" <' + SENDER_EMAIL + '>',
+      To: m.to,
+      ReplyTo: m.replyTo,
+      Subject: m.subject,
+      TextBody: m.text,
+      HtmlBody: m.html,
+      MessageStream: 'outbound'
+    });
+  }
+
+  if (route === 'brevo') {
+    var to = { email: m.to };
+    if (m.toName) to.name = m.toName;
+    return postJson_('https://api.brevo.com/v3/smtp/email', {
+      'api-key': props.getProperty('BREVO_API_KEY')
+    }, {
+      sender: { name: m.fromName, email: SENDER_EMAIL },
+      to: [to],
+      replyTo: { email: m.replyTo },
+      subject: m.subject,
+      htmlContent: m.html,
+      textContent: m.text
+    });
+  }
+
+  // No email service configured: send from the Google account that deployed the script.
+  MailApp.sendEmail({ to: m.to, subject: m.subject, body: m.text, htmlBody: m.html, name: m.fromName, replyTo: m.replyTo });
+}
+
+function postJson_(url, headers, payload) {
+  headers.Accept = 'application/json';
+  var res = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: headers,
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  var code = res.getResponseCode();
+  if (code < 200 || code >= 300) throw new Error('Email service answered ' + code + ': ' + res.getContentText().slice(0, 300));
+  return true;
 }
 
 /* ---------------- Helpers ---------------- */
