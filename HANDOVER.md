@@ -10,6 +10,7 @@ The page is finished and tested. What's left is hosting it on GoDaddy and connec
   - writes each request to a Google Sheet;
   - emails Raluca;
   - sends the person a confirmation.
+  Both emails go out from raluca@cx-khaleej.org through an email service (Postmark or Brevo).
 - Optional services: Cloudflare Turnstile (invisible spam check) and analytics (Plausible or GA4).
 - All runtime settings live in **`assets/js/config.js`**.
 
@@ -32,16 +33,37 @@ These come from the brief and aren't optional:
 
 ## Setup, in order
 
-### 1. Form backend (Google)
+### 1. Form backend (email service + Google Sheet)
 
-Use a Google account with a **Gmail or Google Workspace address** that Raluca controls. Confirmation emails show "Raluca Berchiu" as the sender, and replies go to raluca@cx-khaleej.org. Don't use a Google account created on raluca@cx-khaleej.org: the domain's SPF and DMARC records only authorise Microsoft 365, so emails Google sends from that address would be quarantined as spam.
+The form saves each request to a Google Sheet and sends two emails, both **from raluca@cx-khaleej.org**: a notification to Raluca, and a confirmation to the person. The emails go through an email service (Postmark or Brevo) that is verified for cx-khaleej.org, so they pass the domain's email checks and stay out of spam. Raluca's Microsoft 365 mailbox stays exactly as it is.
+
+**1a. Email service.** Raluca creates the account in CX Khaleej's name. Pick one:
+
+- **Postmark** (recommended): no branding in the emails, and strong delivery for this kind of email. The free Developer plan covers 100 emails a month (about 50 requests, two emails each); beyond that, a paid plan is needed. New accounts may need Postmark's approval before they can send to outside addresses.
+- **Brevo**: the free plan allows 300 emails a day, but adds a "Sent with Brevo" footer to every email; removing it needs a paid plan.
+
+Then:
+1. Add the domain **cx-khaleej.org** and the sender **raluca@cx-khaleej.org** in the service.
+2. The service shows a few DNS records (a DKIM record, plus a Return-Path CNAME for Postmark or a "brevo-code" TXT for Brevo). Add them in GoDaddy DNS and wait until the service shows the domain as verified.
+   - **Don't change** the MX record, the existing SPF record, the autodiscover records, or the existing DMARC record. They run Raluca's Microsoft 365 email. The domain must keep only **one** SPF and **one** DMARC record: if the service asks for SPF or DMARC changes, edit the existing record rather than adding a second one.
+3. Create the API key: Postmark → Servers → your server → **API Tokens** (Server API token), or Brevo → **SMTP & API → API keys**. Keep it private: it goes only into Apps Script (step 1b), never into GitHub, email or chat.
+
+**1b. Google Sheet and script.** Use a Google account that **Raluca controls**: her Gmail, or a free Google account made on raluca@cx-khaleej.org. Not a personal account of anyone else: the Sheet holds applicants' personal data, which the Privacy Policy puts under CX Khaleej's responsibility. Raluca signs in and approves the permission screens.
 
 1. Create a Google Sheet, then open Extensions → Apps Script. Paste `backend/Code.gs` and save.
-2. Run `setup()` once and approve the permissions. It creates the **Requests** sheet with all columns, including **Status** (a dropdown) and **Notes**.
-3. Deploy → New deployment → Web app. Set **Execute as: Me** and **Who has access: Anyone**. Copy the `/exec` URL.
-4. Put that URL in `endpoint` in `assets/js/config.js`, **commit it to the repo**, and deploy.
+2. Project Settings → **Script properties** → add `POSTMARK_SERVER_TOKEN` (or `BREVO_API_KEY`) with the key from 1a. Add `TURNSTILE_SECRET` here too once Turnstile is set up (step 5).
+3. Run `setup()` once and approve the permissions. It creates the **Requests** sheet with all columns, including **Status** (a dropdown) and **Notes**.
+4. Run `testEmail()`. Raluca should receive "CX Khaleej website: test email (postmark)" (or "brevo") from raluca@cx-khaleej.org. If it says "mailapp", the script property is missing. If it fails, the error under **Executions** says why (usually: the domain or sender isn't verified yet).
+5. Deploy → New deployment → Web app. Set **Execute as: Me** and **Who has access: Anyone**. Copy the `/exec` URL.
+6. Put that URL in `endpoint` in `assets/js/config.js`, **commit it to the repo**, and deploy.
 
-Put the settings in the repo, not only on the server: every deploy overwrites the server's files. Everything in `config.js` is public anyway, because browsers can see it. **The Turnstile secret key never goes in the repo**: it belongs only in Apps Script → Project Settings → Script properties, as `TURNSTILE_SECRET`.
+If an email ever fails, the request is still saved and the person still sees the thank-you message (so they don't submit twice). The row's **Notes** column then says which email failed; **Executions** in Apps Script shows the reason.
+
+**1c. Moving from the first test setup.** The first test setup was made in a personal Google account and sent emails through Gmail. After 1b is done and the new URL is live in `config.js`, the owner of that account:
+1. opens the old script → Deploy → **Manage deployments** → **Archive**;
+2. deletes the old Sheet (it only holds test requests).
+
+Put the settings in the repo, not only on the server: every deploy overwrites the server's files. Everything in `config.js` is public anyway, because browsers can see it. **Secret keys never go in the repo**: the email service key and the Turnstile secret belong only in Apps Script → Project Settings → Script properties (`POSTMARK_SERVER_TOKEN` or `BREVO_API_KEY`, and `TURNSTILE_SECRET`).
 
 When `Code.gs` changes later: Deploy → Manage deployments → Edit → Version: New version. The URL stays the same.
 
@@ -84,7 +106,7 @@ Vercel's free Hobby plan is for personal, non-commercial use only. CX Khaleej ch
   - shows the personal thank-you message;
   - adds a Sheet row with Status "New";
   - emails raluca@cx-khaleej.org;
-  - sends the confirmation to the test address.
+  - sends the confirmation to the test address, from raluca@cx-khaleej.org, **in the inbox, not spam**. Test with a Gmail, an Outlook and a company address.
   Afterwards, delete the test row.
 - [ ] The Privacy Policy link in the consent box and both footer links open the right pages.
 - [ ] `https://cx-khaleej.org/assets/img/` shows "Forbidden", not a file list.

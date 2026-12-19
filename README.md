@@ -27,16 +27,17 @@ python3 -m http.server 8000
 
 Open http://localhost:8000. With no `endpoint` in `config.js` the form runs in preview mode: it validates and shows both thank-you messages, but stores nothing. Add `?demo=error` to the URL to see the error message.
 
-## Connect the form (Google Sheet)
+## Connect the form (Google Sheet + email service)
 
-1. Sign in to a Google account with a **Gmail or Google Workspace address**, ideally one Raluca controls, and create a private Google Sheet. Emails go out as "Raluca Berchiu", and replies go to raluca@cx-khaleej.org. Do **not** use a Google account created on raluca@cx-khaleej.org: that domain's email security (SPF with `-all`, DMARC `p=quarantine`) only authorises Microsoft 365 and GoDaddy, so emails Google sends "from" it would land in spam.
-2. Extensions → Apps Script. Paste `backend/Code.gs`. Save.
-3. Run `setup()` once. It creates the **Requests** sheet with one column per field and hidden field, plus **Status** (dropdown: New / Approved / Invited / Confirmed / Declined) and **Notes**.
-4. Optional, for spam protection: Project Settings → Script properties → add `TURNSTILE_SECRET`.
-5. Deploy → New deployment → Web app. Execute as: *Me*. Who has access: *Anyone*. Copy the URL.
-6. Paste the URL into `endpoint` in `assets/js/config.js`.
+Full steps are in [HANDOVER.md](HANDOVER.md), step 1. In short:
 
-Each submission adds one row, emails raluca@cx-khaleej.org ("New invitation request: [First name] [Last name], [Organisation]", every field listed), and sends the person the "Your request to CX Khaleej" email. The server re-checks required fields, ignores honeypot submissions, records its own Dubai time, and escapes values so nothing typed into the form can run as a spreadsheet formula.
+1. **Email service.** Postmark (recommended, no branding) or Brevo (free plan adds a "Sent with Brevo" footer), in CX Khaleej's name. Verify the domain cx-khaleej.org and the sender raluca@cx-khaleej.org by adding the service's DNS records in GoDaddy. Leave the Microsoft 365 records (MX, SPF, autodiscover, DMARC) as they are, and keep a single SPF and a single DMARC record. Create an API key.
+2. **Google Sheet** in a Google account Raluca controls. Extensions → Apps Script → paste `backend/Code.gs` → save.
+3. Project Settings → Script properties: `POSTMARK_SERVER_TOKEN` or `BREVO_API_KEY`, and later `TURNSTILE_SECRET`. Never put these keys in the repo.
+4. Run `setup()` once (creates the **Requests** sheet with **Status** and **Notes**), then `testEmail()` to check the email route.
+5. Deploy → New deployment → Web app. Execute as: *Me*. Who has access: *Anyone*. Paste the `/exec` URL into `endpoint` in `assets/js/config.js`.
+
+Each submission adds one row, emails raluca@cx-khaleej.org ("New invitation request: [First name] [Last name], [Organisation]", every field listed, reply goes to the person), and sends the person "Your request to CX Khaleej" from Raluca Berchiu <raluca@cx-khaleej.org>. Both emails come from raluca@cx-khaleej.org through the email service; with no service key set, the script falls back to the Google account's own Gmail, which tends to land in spam. If an email fails, the row is still saved and its Notes column says which email failed. The server re-checks required fields, ignores honeypot submissions, records its own Dubai time, and escapes values so nothing typed into the form can run as a spreadsheet formula.
 
 If the team chooses Airtable or HubSpot instead, only `send()` in `main.js` needs to change. The payload is already flat JSON with one key per column.
 
