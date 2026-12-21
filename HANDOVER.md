@@ -6,12 +6,9 @@ The page is finished and tested. What's left is hosting it on GoDaddy and connec
 
 - A static site: HTML, CSS and plain JavaScript. There's no build step, framework, database or WordPress.
 - Three pages: `/` (landing page), `/privacy-policy/` and `/terms-and-conditions/`.
-- The request form posts to a **Google Apps Script** web app (`backend/Code.gs`). The script:
-  - writes each request to a Google Sheet;
-  - emails Raluca;
-  - sends the person a confirmation.
-  Both emails go out from raluca@cx-khaleej.org through an email service (Postmark or Brevo).
-- Optional services: Cloudflare Turnstile (invisible spam check) and analytics (Plausible or GA4).
+- **There is no form.** The "Request an invitation" section asks people to email **raluca@cx-khaleej.org** and lists what to include (name, job title, organisation, country, mobile, interests). Its "Request an invitation" button opens a new email to Raluca with the subject and those headings filled in. The address is also shown as text, with a "Copy address" button, for people whose computer has no email app set up. Requests arrive in Raluca's normal Microsoft 365 inbox, and she replies from it.
+- No Google Sheet, Apps Script, email service or Turnstile is used. `backend/Code.gs` is kept only in case a form is added back later (see "If the form comes back" below).
+- Optional service: analytics (Plausible or GA4).
 - All runtime settings live in **`assets/js/config.js`**.
 
 ## What gets published
@@ -33,43 +30,17 @@ These come from the brief and aren't optional:
 
 ## Setup, in order
 
-### 1. Form backend (email service + Google Sheet)
+### 1. Switch off the old form setup
 
-The form saves each request to a Google Sheet and sends two emails, both **from raluca@cx-khaleej.org**: a notification to Raluca, and a confirmation to the person. The emails go through an email service (Postmark or Brevo) that is verified for cx-khaleej.org, so they pass the domain's email checks and stay out of spam. Raluca's Microsoft 365 mailbox stays exactly as it is.
+The site used to have a form that saved requests to a Google Sheet and sent emails through Postmark. It was removed in December 2026. Nothing on the site uses those services any more, so whoever owns them can switch them off:
 
-**1a. Email service.** Raluca creates the account in CX Khaleej's name. Pick one:
-
-- **Postmark** (recommended): no branding in the emails, and strong delivery for this kind of email. The free Developer plan covers 100 emails a month (about 50 requests, two emails each); beyond that, a paid plan is needed. New accounts may need Postmark's approval before they can send to outside addresses.
-- **Brevo**: the free plan allows 300 emails a day, but adds a "Sent with Brevo" footer to every email; removing it needs a paid plan.
-
-Then:
-1. Add the domain **cx-khaleej.org** and the sender **raluca@cx-khaleej.org** in the service.
-2. The service shows a few DNS records (a DKIM record, plus a Return-Path CNAME for Postmark or a "brevo-code" TXT for Brevo). Add them in GoDaddy DNS and wait until the service shows the domain as verified.
-   - **Don't change** the MX record, the existing SPF record, the autodiscover records, or the existing DMARC record. They run Raluca's Microsoft 365 email. The domain must keep only **one** SPF and **one** DMARC record: if the service asks for SPF or DMARC changes, edit the existing record rather than adding a second one.
-3. Create the API key: Postmark → Servers → your server → **API Tokens** (Server API token), or Brevo → **SMTP & API → API keys**. Keep it private: it goes only into Apps Script (step 1b), never into GitHub, email or chat.
-
-**1b. Google Sheet and script.** Use a Google account that **Raluca controls**: her Gmail, or a free Google account made on raluca@cx-khaleej.org. Not a personal account of anyone else: the Sheet holds applicants' personal data, which the Privacy Policy puts under CX Khaleej's responsibility. Raluca signs in and approves the permission screens.
-
-1. Create a Google Sheet, then open Extensions → Apps Script. Paste `backend/Code.gs` and save.
-2. Project Settings → **Script properties** → add `POSTMARK_SERVER_TOKEN` (or `BREVO_API_KEY`) with the key from 1a. Add `TURNSTILE_SECRET` here too once Turnstile is set up (step 5).
-3. Run `setup()` once and approve the permissions. It creates the **Requests** sheet with all columns, including **Status** (a dropdown) and **Notes**.
-4. Run `testEmail()`. Raluca should receive "CX Khaleej website: test email (postmark)" (or "brevo") from raluca@cx-khaleej.org. If it says "mailapp", the script property is missing. If it fails, the error under **Executions** says why (usually: the domain or sender isn't verified yet).
-5. Deploy → New deployment → Web app. Set **Execute as: Me** and **Who has access: Anyone**. Copy the `/exec` URL.
-6. Put that URL in `endpoint` in `assets/js/config.js`, **commit it to the repo**, and deploy.
-
-If an email ever fails, the request is still saved and the person still sees the thank-you message (so they don't submit twice). The row's **Notes** column then says which email failed; **Executions** in Apps Script shows the reason.
-
-**1c. Moving from the first test setup.** The first test setup was made in a personal Google account and sent emails through Gmail. After 1b is done and the new URL is live in `config.js`, the owner of that account:
-1. opens the old script → Deploy → **Manage deployments** → **Archive**;
-2. deletes the old Sheet (it only holds test requests).
-
-Put the settings in the repo, not only on the server: every deploy overwrites the server's files. Everything in `config.js` is public anyway, because browsers can see it. **Secret keys never go in the repo**: the email service key and the Turnstile secret belong only in Apps Script → Project Settings → Script properties (`POSTMARK_SERVER_TOKEN` or `BREVO_API_KEY`, and `TURNSTILE_SECRET`).
-
-When `Code.gs` changes later: Deploy → Manage deployments → Edit → Version: New version. The URL stays the same.
+1. In each Apps Script project made for the form: Deploy → **Manage deployments** → **Archive**.
+2. Delete the Google Sheets made for the form, once nothing in them is needed. They hold only test requests.
+3. Postmark: close the account, or leave it unused. Its DNS record (`pm-bounces` CNAME) can be removed from GoDaddy, or left in place, where it does no harm. Don't touch any other DNS record.
 
 ### 2. Hosting
 
-**Current setup: Vercel.** The project `cx-khaleej-landing-page` deploys from this repo's `main` branch. The DNS stays at GoDaddy: an A record for `@` and a CNAME for `www` point to Vercel, and the Microsoft 365 email records are unchanged. Any commit to `main` (for example `config.js` settings) goes live automatically. `vercel.json` publishes only the website files (it copies them into `dist/` at build time), so this guide, `backend/`, `wordpress/`, `godaddy/` and the server files never go online. `.vercelignore` is a second safeguard. It also sets security headers, and makes browsers always re-check `config.js`. On Vercel, `.htaccess` and `.cpanel.yml` are not used; Vercel handles HTTPS, caching and the www redirect, which is set under Settings → Domains.
+**Current setup: Vercel.** The project `cx-khaleej-landing-page` deploys from this repo's `main` branch. The DNS stays at GoDaddy: an A record for `@` and a CNAME for `www` point to Vercel, and the Microsoft 365 email records are unchanged. Any commit to `main` goes live automatically. `vercel.json` publishes only the website files (it copies them into `dist/` at build time), so this guide, `backend/`, `wordpress/`, `godaddy/` and the server files never go online. `.vercelignore` is a second safeguard. It also sets security headers, and makes browsers always re-check `config.js`. On Vercel, `.htaccess` and `.cpanel.yml` are not used; Vercel handles HTTPS, caching and the www redirect, which is set under Settings → Domains.
 
 Vercel's free Hobby plan is for personal, non-commercial use only. CX Khaleej charges membership fees, so the project should be on a paid Vercel plan.
 
@@ -91,24 +62,21 @@ Vercel's free Hobby plan is for personal, non-commercial use only. CX Khaleej ch
 1. Make sure the certificate covers both `cx-khaleej.org` and `www`.
 2. Once `https://` works, uncomment the four `Rewrite` lines at the top of `.htaccess`, commit and deploy. They send http and www visitors to `https://cx-khaleej.org`. This was tested on Apache 2.4.
 
-### 5. Turnstile and analytics
+### 5. Analytics
 
-- **Turnstile:** create an **Invisible** widget with hostnames `cx-khaleej.org` and `www.cx-khaleej.org`. Put the site key in `config.js` → `turnstileSiteKey`, and the secret key in the Apps Script property `TURNSTILE_SECRET`.
-- **Analytics:** Raluca decides which. The examples are in the comments in `config.js`.
+- Raluca decides which, if any. The examples are in the comments in `config.js`.
   - **Plausible** sets no cookies, so no notice is needed.
   - **GA4** makes the page show an Accept/Decline notice first and loads only after Accept.
 
 ## Test before sharing the link
 
 - [ ] All three pages load on mobile and desktop, with no console errors.
-- [ ] Every "Request an invitation" button scrolls to the form. An empty submit shows the error messages.
-- [ ] A real test request does all of these:
-  - shows the personal thank-you message;
-  - adds a Sheet row with Status "New";
-  - emails raluca@cx-khaleej.org;
-  - sends the confirmation to the test address, from raluca@cx-khaleej.org, **in the inbox, not spam**. Test with a Gmail, an Outlook and a company address.
-  Afterwards, delete the test row.
-- [ ] The Privacy Policy link in the consent box and both footer links open the right pages.
+- [ ] Every "Request an invitation" button scrolls to the "Request an invitation" section.
+- [ ] In that section:
+  - the "Request an invitation" button opens a new email to raluca@cx-khaleej.org, with the subject and headings filled in;
+  - "Copy address" copies the address;
+  - a test email sent from a Gmail and an Outlook address reaches Raluca's inbox.
+- [ ] The Privacy Policy link under the button and both footer links open the right pages.
 - [ ] `https://cx-khaleej.org/assets/img/` shows "Forbidden", not a file list.
 - [ ] The LinkedIn Post Inspector preview shows the logo, the slogan and "Request an invitation".
 - [ ] PageSpeed Insights on mobile: the brief's target is under 2 seconds.
@@ -116,7 +84,7 @@ Vercel's free Hobby plan is for personal, non-commercial use only. CX Khaleej ch
 ## Changing files later
 
 - After editing CSS or JS, raise the `?v=` number on its link in all three HTML pages, so browsers fetch the new file.
-- More detail (structure, form fields, Sheet columns): `README.md`.
+- More detail (file structure, settings): `README.md`.
 
 ## Still waiting on Raluca
 
@@ -126,3 +94,7 @@ Vercel's free Hobby plan is for personal, non-commercial use only. CX Khaleej ch
 - Two questions about the legal pages:
   - Is she happy for "CXM FZE LLC" to appear on them?
   - Terms 5.7 says the Privacy Policy is "available on request", but it's now published on the site. Should that line change?
+
+## If the form comes back
+
+The form, its script (`backend/Code.gs`) and its setup steps are in the Git history: see the commits before "Replace the form with an email contact". Restore `index.html`, `assets/js/main.js`, `assets/js/config.js` and `assets/css/styles.css` from there, and follow step 1 of this guide as it was then. Use a Google account that Raluca controls, and send the emails through an email service such as Postmark, so they come from raluca@cx-khaleej.org and stay out of spam.

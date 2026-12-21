@@ -12,11 +12,11 @@ terms-and-conditions/    General Terms and Conditions page (same)
 assets/css/styles.css    All styles, mobile-first, brand tokens at the top
 assets/css/pages.css     Layout for the Privacy Policy and Terms pages
 assets/js/config.js      Settings the team changes before launch
-assets/js/main.js        Header, scroll, analytics, form and validation
+assets/js/main.js        Header, scroll, analytics, copy-address button
 assets/img/              Logo, favicons, photos, link-preview image
 assets/img/network/      Network logos in white (placeholders, see below)
-backend/Code.gs          Google Apps Script: Sheet, team email, confirmation email
-wordpress/               The same site as a WordPress theme, plus the Claude in Chrome setup prompt
+backend/Code.gs          Not in use: the old form's Google Apps Script, kept in case a form returns
+wordpress/, godaddy/     Older packages (WordPress theme, GoDaddy upload) from before the move to Vercel. They still contain the form.
 ```
 
 ## Preview locally
@@ -25,45 +25,35 @@ wordpress/               The same site as a WordPress theme, plus the Claude in 
 python3 -m http.server 8000
 ```
 
-Open http://localhost:8000. With no `endpoint` in `config.js` the form runs in preview mode: it validates and shows both thank-you messages, but stores nothing. Add `?demo=error` to the URL to see the error message.
+Open http://localhost:8000.
 
-## Connect the form (Google Sheet + email service)
+## How invitation requests arrive
 
-Full steps are in [HANDOVER.md](HANDOVER.md), step 1. In short:
+There is no form. The "Request an invitation" section shows raluca@cx-khaleej.org and lists what to include in the email: name, job title, organisation, country, mobile (WhatsApp), and interests (the Founding Evening, membership in 2027, becoming a Founding Partner). Its button opens a new email with the subject "Invitation request: CX Khaleej" and those headings already in the body. A "Copy address" button appears where the browser allows copying, for people with no email app set up. Requests land in Raluca's Microsoft 365 inbox.
 
-1. **Email service.** Postmark (recommended, no branding) or Brevo (free plan adds a "Sent with Brevo" footer), in CX Khaleej's name. Verify the domain cx-khaleej.org and the sender raluca@cx-khaleej.org by adding the service's DNS records in GoDaddy. Leave the Microsoft 365 records (MX, SPF, autodiscover, DMARC) as they are, and keep a single SPF and a single DMARC record. Create an API key.
-2. **Google Sheet** in a Google account Raluca controls. Extensions → Apps Script → paste `backend/Code.gs` → save.
-3. Project Settings → Script properties: `POSTMARK_SERVER_TOKEN` or `BREVO_API_KEY`, and later `TURNSTILE_SECRET`. Never put these keys in the repo.
-4. Run `setup()` once (creates the **Requests** sheet with **Status** and **Notes**), then `testEmail()` to check the email route.
-5. Deploy → New deployment → Web app. Execute as: *Me*. Who has access: *Anyone*. Paste the `/exec` URL into `endpoint` in `assets/js/config.js`.
-
-Each submission adds one row, emails raluca@cx-khaleej.org ("New invitation request: [First name] [Last name], [Organisation]", every field listed, reply goes to the person), and sends the person "Your request to CX Khaleej" from Raluca Berchiu <raluca@cx-khaleej.org>. Both emails come from raluca@cx-khaleej.org through the email service; with no service key set, the script falls back to the Google account's own Gmail, which tends to land in spam. If an email fails, the row is still saved and its Notes column says which email failed. The server re-checks required fields, ignores honeypot submissions, records its own Dubai time, and escapes values so nothing typed into the form can run as a spreadsheet formula.
-
-If the team chooses Airtable or HubSpot instead, only `send()` in `main.js` needs to change. The payload is already flat JSON with one key per column.
+To change the address, the subject or the headings, edit the `mailto:` link in the `#request` section of `index.html` (the body is URL-encoded).
 
 ## Settings in `assets/js/config.js`
 
 | Setting | What to put there |
 |---|---|
-| `endpoint` | Apps Script web app URL |
-| `turnstileSiteKey` | Cloudflare Turnstile site key (create the widget in **Invisible** mode) |
 | `analytics` | `{ provider: 'plausible', domain: 'cx-khaleej.org' }` (no cookies, so no cookie notice) or `{ provider: 'ga4', measurementId: 'G-…' }` (shows Accept / Decline first and loads GA4 only after Accept) |
-| `privacyPolicyUrl`, `termsUrl` | Links for the form and the footer |
+| `privacyPolicyUrl`, `termsUrl` | Links under the contact button and in the footer |
 
-Tracked events: `Request invitation click` (with `location`: header, hero or evening), `Form started`, `Form submitted`.
+Tracked events: `Request invitation click` (with `location`: header, hero or evening), `Email click`, `Email copied`.
 
 ## Before launch
 
 - [ ] Replace the network logos in `assets/img/network/` with the supplied SVGs (see the note below)
 - [ ] Supply a higher-resolution copy of Raluca's podium photo if there is one. The brief asks for 1200 px wide; the copy provided is 1122 px, and the crop used on the page is 700 px, so it looks slightly soft on large high-resolution screens.
-- [x] Privacy Policy and General Terms and Conditions added (both last updated 15 December 2026) and linked from the consent box and the footer.
+- [x] Privacy Policy and General Terms and Conditions added (both last updated 15 December 2026) and linked from the contact section and the footer.
 - [ ] If the legal texts change, update the Word documents and regenerate both pages (and `wordpress/cx-khaleej/legal/`) rather than editing the HTML by hand, so the site and the signed documents never differ.
 - [ ] Confirm the domain. The `og:url` and `og:image` tags in `index.html` assume `https://cx-khaleej.org/`.
 - [ ] Get Raluca's approval for the four card texts and the founder text (marked in `index.html`)
 - [ ] Add the Al Ghurair logo once permission is confirmed (a comment marks where)
 - [ ] Add the legal entity name and address to the footer, if required (a comment marks where)
-- [ ] Have the consent wording checked against UAE data protection law
-- [ ] Submit one test as "invited" and one as "not invited". Check both thank-you messages, the Sheet row (including UTM values), the team email, and that the confirmation email does not land in spam.
+- [ ] Have the privacy note under the contact button checked against UAE data protection law
+- [ ] Click "Request an invitation" in the contact section on a phone and a computer, and check that a new email to raluca@cx-khaleej.org opens with the subject and headings filled in
 - [ ] Paste the link into WhatsApp and LinkedIn and check the preview
 - [ ] Confirm no exact date, time or venue appears anywhere public (page, preview, analytics goals). Approved guests receive these privately from Raluca.
 - [ ] Test on an iPhone and an Android phone
@@ -76,7 +66,11 @@ The brief lists these logos among the assets the team will supply. Until then, t
 
 `assets/img/og-image.png` (1200 × 630) is the full-quality version. The page links `og-image.jpg` (147 KB) instead, because WhatsApp may not show preview images over about 300 KB, and the PNG is 630 KB.
 
-## GoDaddy web hosting (recommended)
+## Older packages: GoDaddy and WordPress
+
+The site now runs on Vercel (see HANDOVER.md). The two packages below were made earlier, as other ways to host it. They still contain the old form, so they need updating before anyone uses them.
+
+### GoDaddy web hosting
 
 `godaddy/` holds everything needed to put the site live on GoDaddy Web Hosting (Linux, cPanel). No WordPress is needed.
 
@@ -86,7 +80,7 @@ The brief lists these logos among the assets the team will supply. Until then, t
 
 At launch, the only file that changes on the server is `assets/js/config.js` (form URL, Turnstile site key, analytics).
 
-## WordPress version
+### WordPress version
 
 `wordpress/cx-khaleej-theme.zip` is the same page packaged as a WordPress theme (upload it under Appearance → Themes → Add New Theme → Upload Theme). Activating it:
 
