@@ -645,6 +645,19 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .site-footer__inner { display: grid; gap: 2rem; }
 .site-footer__brand img { width: 132px; }
 .site-footer__slogan { margin-top: 1rem; color: var(--on-dark-2); }
+.site-footer__social { display: flex; gap: .75rem; margin-top: 1.25rem; }
+.site-footer__social a {
+  display: grid; place-items: center;
+  width: 44px; height: 44px;
+  color: var(--on-dark-2);
+  border: 1px solid var(--line-dark); border-radius: var(--radius);
+  transition: color .2s var(--ease), border-color .2s var(--ease);
+}
+.site-footer__social a:hover { color: #fff; border-color: var(--red); }
+.site-footer__social svg {
+  width: 20px; height: 20px;
+  fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
 .site-footer__nav ul { display: flex; flex-wrap: wrap; gap: .25rem 0; }
 .site-footer__nav li:first-child::after { content: "·"; padding-inline: .75rem; color: var(--red); }
 .site-footer__nav li:last-child { flex-basis: 100%; }
